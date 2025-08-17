@@ -1,0 +1,144 @@
+import tkinter as tk
+from tkinter import filedialog, messagebox
+from PIL import Image, ImageTk, ImageEnhance, ImageOps
+
+class ImageEditor:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Python Image Editor")
+        self.root.geometry("900x700")
+
+        # Variables
+        self.original_image = None
+        self.current_image = None
+
+        # Where image is shown
+        self.image_label = tk.Label(root)
+        self.image_label.pack(expand=True)
+
+        # Undo/Redo
+        self.undo_stack = []
+        self.redo_stack = []
+
+        # Buttons
+        btn_frame = tk.Frame(root)
+        btn_frame.pack(side=tk.BOTTOM, fill=tk.X)
+
+        buttons = [
+            ("Open", self.open_image),
+            ("Save", self.save_image),
+            ("Undo", self.undo),
+            ("Redo", self.redo),
+            ("Grayscale", self.grayscale),
+            ("Rotate 90°", lambda: self.rotate(90)),
+            ("Rotate -90°", lambda: self.rotate(-90)),
+            ("Mirror", self.mirror),
+            ("Brightness+", lambda: self.adjust_brightness(1.2)),
+            ("Brightness-", lambda: self.adjust_brightness(0.8)),
+            ("Contrast+", lambda: self.adjust_contrast(1.2)),
+            ("Contrast-", lambda: self.adjust_contrast(0.8)),
+            ("Reset", self.reset),
+        ]
+
+        for text, cmd in buttons:
+            tk.Button(btn_frame, text=text, command=cmd).pack(side=tk.LEFT, padx=2, pady=2)
+
+        # 🔹 Load a default image at startup (example path)
+        try:
+            self.original_image = Image.open("demo.jpg")  # <-- change this path
+            self.current_image = self.original_image.copy()
+            self.display_image()
+        except Exception as e:
+            print("No default image loaded:", e)
+
+    # ================= Functions ==================
+    def display_image(self):
+        if self.current_image:
+            img = self.current_image.copy()
+            img.thumbnail((800, 600))
+            tk_img = ImageTk.PhotoImage(img)
+            self.image_label.config(image=tk_img)
+            self.image_label.image = tk_img
+
+    def open_image(self):
+        path = filedialog.askopenfilename(
+            filetypes=[("Image Files", "*.jpg;*.jpeg;*.png;*.bmp;*.gif")]
+        )
+        if path:
+            self.original_image = Image.open(path)
+            self.current_image = self.original_image.copy()
+            self.undo_stack.clear()
+            self.redo_stack.clear()
+            self.display_image()
+
+    def save_image(self):
+        if not self.current_image:
+            messagebox.showerror("Error", "No image to save")
+            return
+        path = filedialog.asksaveasfilename(
+            defaultextension=".png",
+            filetypes=[("PNG Files", "*.png"), ("JPEG Files", "*.jpg;*.jpeg")]
+        )
+        if path:
+            self.current_image.save(path)
+
+    def push_undo(self):
+        if self.current_image:
+            self.undo_stack.append(self.current_image.copy())
+            self.redo_stack.clear()
+
+    def undo(self):
+        if self.undo_stack:
+            self.redo_stack.append(self.current_image.copy())
+            self.current_image = self.undo_stack.pop()
+            self.display_image()
+
+    def redo(self):
+        if self.redo_stack:
+            self.undo_stack.append(self.current_image.copy())
+            self.current_image = self.redo_stack.pop()
+            self.display_image()
+
+    def grayscale(self):
+        if self.current_image:
+            self.push_undo()
+            self.current_image = ImageOps.grayscale(self.current_image)
+            self.display_image()
+
+    def rotate(self, angle):
+        if self.current_image:
+            self.push_undo()
+            self.current_image = self.current_image.rotate(angle, expand=True)
+            self.display_image()
+
+    def mirror(self):
+        if self.current_image:
+            self.push_undo()
+            self.current_image = ImageOps.mirror(self.current_image)
+            self.display_image()
+
+    def adjust_brightness(self, factor):
+        if self.current_image:
+            self.push_undo()
+            enhancer = ImageEnhance.Brightness(self.current_image)
+            self.current_image = enhancer.enhance(factor)
+            self.display_image()
+
+    def adjust_contrast(self, factor):
+        if self.current_image:
+            self.push_undo()
+            enhancer = ImageEnhance.Contrast(self.current_image)
+            self.current_image = enhancer.enhance(factor)
+            self.display_image()
+
+    def reset(self):
+        if self.original_image:
+            self.push_undo()
+            self.current_image = self.original_image.copy()
+            self.display_image()
+
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = ImageEditor(root)
+    root.mainloop()
